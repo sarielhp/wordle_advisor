@@ -1,0 +1,38 @@
+AALTO   rounds: 4
+AARON   rounds: 5
+ABELE   rounds: 6
+ALLAH   rounds: 7
+DANDY   rounds: 9
+GERRY   rounds: 10
+First word: AROSE  Avg # rounds: 4.04581
+First word: OATER  Avg # rounds: 4.05655
+First word: ORATE  Avg # rounds: 4.04212
+First word: RAISE  Avg # rounds: 4.03188
+First word: ARISE  Avg # rounds: 4.03423
+First word: ERISA  Avg # rounds: 4.07451
+PERRY   rounds: 11
+First word: ARIES  Avg # rounds: 4.03105
+First word: SERAI  Avg # rounds: 4.04565
+First word: AESIR  Avg # rounds: 4.03188
+First word: ARIEL  Avg # rounds: 4.03742
+First word: TERAI  Avg # rounds: 4.04346
+First word: IRATE  Avg # rounds: 4.04111
+GERRY   rounds: 12
+First word: OATES  Avg # rounds: 4.05538
+First word: SEATO  Avg # rounds: 4.03826
+First word: SAONE  Avg # rounds: 4.02467
+First word: SERAL  Avg # rounds: 4.02417
+First word: ARLES  Avg # rounds: 4.02282
+First word: LASER  Avg # rounds: 4.02635
+First word: LARES  Avg # rounds: 4.01007
+First word: ALONE  Avg # rounds: 4.0438
+First word: LEONA  Avg # rounds: 4.06562
+First word: ANOLE  Avg # rounds: 4.05806
+First word: TREAS  Avg # rounds: 4.03675
+First word: STARE  Avg # rounds: 4.02601
+First word: ASTER  Avg # rounds: 4.04363
+First word: ANETO  Avg # rounds: 4.07099
+First word: ATONE  Avg # rounds: 4.0396
+First word: EATON  Avg # rounds: 4.06813
+First word: OATEN  Avg # rounds: 4.05941
+First word: ALTER  Avg # rounds: 4.04615

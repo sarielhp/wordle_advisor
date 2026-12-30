@@ -47,6 +47,30 @@ const string  & Dictionary::word( int  id ) const
 }
     
 
+char* strdupup(const char  * _str) {
+    // 1. Handle null input
+    if (_str == NULL) {
+        return NULL;
+    }
+    char * str = strdup( _str );
+
+    if (str == NULL) {
+        fprintf(stderr, "Memory allocation failed.\n");
+        return NULL;
+    }
+    size_t len = strlen(str);
+
+    // 5. Copy and transform characters
+    for (size_t i = 0; i < len; ++i) {
+        // Use (unsigned char) for safe promotion to int for toupper
+        str[i] = (char)toupper((unsigned char)str[i]);
+    }
+
+    return str;
+}
+
+    
+
 void   Dictionary::read( const char   * fl )
 {
   string  line;
@@ -215,16 +239,48 @@ public:
             char  c = s[i];
             bool  f_before = false;
             for  ( int  j = 0; j < i; j++ )
-                if  ( s[j] == c )
+                if  ( s[j] == c ) {
                     f_before = true;
+                    //f_before = false;
+                }
             if  ( f_before )
-                continue;
-            sc += freq[ (int)(c - 'A') ];
+                sc -= freq[ (int)(c - 'A') ];
+            else
+                sc += 4 * freq[ (int)(c - 'A') ];
+                //                continue;
+            //            sc += freq[ (int)(c - 'A') ];
         }
+        //for  ( int  i = 0; i < (int)s.length(); i++ ) {
                                       
         return  sc;        
     }    
 };
+
+/////////////////////////////////////////////////////////////////////////
+
+string   get_pattern( const string  & word,
+                       const string  & guess )
+{
+    assert( word.length()  == guess.length() );
+    string  out;
+    
+    for  ( int  i = 0; i < (int)word.length(); i++ ) {
+        if  ( word[ i ] == guess[ i ] ) {
+            out.push_back( '@' );
+            out.push_back( guess[ i ] );
+            continue;
+        }
+        if  ( is_contains( word, guess[ i ] ) ) {
+            out.push_back( '+' );
+            out.push_back( guess[ i ] );
+            continue;
+        }
+        out.push_back( '-' );
+        out.push_back( guess[ i ] );
+    }
+
+    return  out;
+}
 
 
 /////////////////////////////////////////////////////////////////////////
@@ -274,8 +330,15 @@ public:
     void  del_words_with_repaated_letters();
     void  sort_by_frequence_score();
     void  output_top( int  top );
+    string  get_top_word();
+    string  get_ith_word( int  i );
+    string  get_word( int  i ) const ;
     void  del_words_not_matching_pattern( const string  & pat );
-        
+    int  size() const { return  ids.size(); }; 
+    int  count_words_matching_pattern( const string  & pat );
+    int  count_del_words_matching_pattern( const string  & pat );
+    int  guess_score( const string  & guess );
+    string  get_best_guess( int  round );
 };
     
 void   WordList::del_words_with_repaated_letters()
@@ -308,6 +371,28 @@ void  WordList::sort_by_frequence_score()
     std::sort(ids.begin(), ids.end(), WLWord_decreasing() );
 }
 
+string  WordList::get_word( int  i ) const
+{
+    assert( ( (int)ids.size() > 0 )  &&  ( 0 <= i ) &&
+            ( i < (int)ids.size() ) );
+    return   dict.word( ids[ i ].get_id() );
+    
+}
+
+string  WordList::get_top_word()
+{
+    assert( (int)ids.size() > 0 );
+    return   dict.word( ids[ 0 ].get_id() );
+}
+
+string  WordList::get_ith_word( int  i )
+{
+    assert( i >= 0 );
+    assert( ( (int)ids.size() > 0 )  &&  ( i < (int)ids.size() ) );
+    
+    return   dict.word( ids[ i ].get_id() );
+}
+
 void  WordList::output_top( int  top )
 {
     if  ( (int)ids.size() < top )
@@ -318,6 +403,32 @@ void  WordList::output_top( int  top )
                 ind + 1, str.c_str(), ids[ ind ].get_score() );
     }        
 }
+
+
+int  WordList::count_words_matching_pattern( const string  & pat )
+{
+    int  count = 0;
+    for  ( unsigned  i = 0; i < ids.size(); i++ ) {
+        if  ( is_pattern_match( pat, get_word( i ) ) )
+            count++;
+    }    
+    return  count;
+}
+
+int  WordList::count_del_words_matching_pattern( const string  & pat )
+{
+    int  count = 0;
+    for  ( int  i = ids.size()-1; i >= 0;  i-- ) {
+        if  ( is_pattern_match( pat, get_word( i ) ) ) {            
+            count++;
+            ids[ i ] = ids[ ids.size() - 1 ];
+            ids.pop_back();                           
+        }
+    }
+    //cout << "ids.size:::: " << ids.size() << "\n";
+    return  count;
+}
+
 
 void  WordList::del_words_not_matching_pattern( const string  & pat )
 {
@@ -334,18 +445,162 @@ void  WordList::del_words_not_matching_pattern( const string  & pat )
     }    
 }
 
+// Return how many words would survive this guess, in the worst case.
+int  WordList::guess_score( const string  & guess )
+{
+    WordList   twl = *this;
+
+    //cout << "TWL " << twl.size() << "\n";
+    
+    int  mx = -1;
+    while  ( twl.ids.size() > 0 ) {
+        //cout << "TWL " << twl.size() << "\n";
+        string  pattern = get_pattern( twl.get_word( 0 ), guess );
+
+        int  count = twl.count_del_words_matching_pattern( pattern );
+        if  ( count > mx )
+            mx = count;
+    }
+    return  mx;
+}
+
+
+string  WordList::get_best_guess( int  round )
+{
+    string  guess;
+
+    if  ( round == 1 )
+        return  "RAISE";
+
+    //cout << "get best guess\n";
+    //cout.flush();
+    int  mn = (int)ids.size() + 1000;
+    for  ( unsigned  i = 0; i < ids.size(); i++ ) {
+        int  score = guess_score( get_word( i ) );
+        if  ( score < mn ) {
+            mn = score;
+            guess = get_word( i );
+            //cout << "score : "  << score << " word: " << get_word(i ) << "\n";
+            //cout.flush();
+        }
+        //cout << "      " << i << "     \r";
+        //cout.flush();
+    }
+    //cout << "BEST WORD: " << guess << "\n";
+    //cout.flush();
+                                               
+    return  guess;
+}
+
+
+
+int   play( const char  * _word, Dictionary & dict, bool f_verbose, string  first_word = ""  )
+{
+    string  s;
+
+    toUpperCase( _word, s );
+    if  ( s.length() != 5 ) {
+        fprintf( stderr,
+                 "Error: String [%s] has wrong length (should be 5)!\n",
+                 _word );
+        exit( -1 );
+    }
+
+    int  rounds = 0;
+    WordList wl( dict );
+    do {
+        rounds++;
+        wl.sort_by_frequence_score();
+        if   ( wl.size() == 0 ) {
+            fprintf( stderr, "Not in dictionary!\n" );
+            exit( -1 );
+        }
+
+        //string guess = wl.get_best_guess( rounds );
+        string guess = wl.get_top_word();
+        if  ( ( rounds == 1 )  &&  ( first_word.length() > 0 ) ) {
+            guess = first_word;
+        }
+        //    guess = "RAISE";
+            //guess = "ARIEL";
+        
+        if ( f_verbose )  { 
+            cout << "Best guess: " << guess 
+                 << " out of " << wl.size() << " words"
+                 << "\n";
+            wl.output_top( 25 );
+        }
+ 
+        //printf( "Round %d:   Guess: [%s]\n", rounds, guess.c_str() );
+        if  ( s.compare( guess ) == 0 )
+            break;
+        string  pattern = get_pattern( s, guess );
+        wl.del_words_not_matching_pattern( pattern );        
+    } while  ( true );
+
+    return  rounds;
+}
+
+
+int  play_all( Dictionary & dict )
+{
+    int  mx;
+
+    int  top = 200;
+
+    WordList wl( dict );
+    wl.sort_by_frequence_score();
+
+    mx = -1;
+    WordList wall( dict );
+    for  ( int  j = 0; j < top; j++ ) {
+        string  first_word =  wl.get_ith_word( j );
+        int  total = 0;
+        for  ( int  i = 0; i < wall.size(); i++ ) {
+            string  word = wall.get_word( i );
+            int rounds = play( word.c_str(), dict, false, first_word );
+            total += rounds;
+            if  ( rounds > mx ) {
+                mx = rounds;
+                cout << word << "   rounds: " << rounds << "\n";
+                fflush( stdout );
+            }
+        }
+        printf( "First word: %s  Avg # rounds: %g\n", first_word.c_str(),
+                (double)total / (double)wall.size() );
+        fflush( stdout );
+    }
+    return  mx;
+}
+
+
+
 /////////////////////////////////////////////////////////////////////////
 
 int  main( int  argc, char  ** argv )
 {
     Dictionary  dict;
-    dict.read( "words_5.txt" );
 
-    WordList wl( dict );
+    
+    dict.read( "/home/sariel/info/words_5.txt" );
+
     //wl.del_words_with_repaated_letters();
 
     if  ( argc == 1 ) {
         printf( "wordle_advisor %s. Use -h for help.\n\n", VERSION );
+    }
+    if  ( argc == 3 ) {
+        if  ( strcasecmp( argv[ 1 ], "-p" ) == 0 ) {
+            int  rounds = play( strdupup( argv[ 2 ] ), dict, true );
+            cout << argv[ 2 ] << " took " << rounds << " rounds\n";
+            return 0;
+        }
+    }
+    if  ( argc == 2 ) {
+        if  ( strcasecmp( argv[ 1 ], "-pa" ) == 0 ) {
+            play_all( dict );
+            return 0;
+        }
     }
     
     for  ( int  i = 1; i < argc; i++ ) 
@@ -353,8 +608,9 @@ int  main( int  argc, char  ** argv )
               || ( strcasecmp( argv[ i ], "/h" ) == 0 ) )
             usage();
 
+    WordList wl( dict );
     for  ( int  i = 1; i < argc; i++ ) {
-        string  pat( argv[ i ] );
+        string  pat( strdupup( argv[ i ] ) );
         pattern_check( pat );
         cout << "pattern : " << pat << "\n";
         wl.del_words_not_matching_pattern( pat );
