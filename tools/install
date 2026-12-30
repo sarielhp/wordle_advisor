@@ -1,0 +1,48 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'digest'
+require 'etc'
+require 'fileutils'
+
+def arch_installed_path(destination)
+  return destination unless File.symlink?(destination) && File.readlink(destination) == '_arch_exec'
+
+  uname = Etc.uname
+  platform = "#{uname[:sysname].downcase}-#{uname[:machine]}"
+  File.join(File.dirname(destination), 'arch', platform, File.basename(destination))
+end
+
+def atomic_copy(src, dest)
+  tmp = File.join(File.dirname(dest), ".#{File.basename(dest)}.tmp.#{Process.pid}")
+  FileUtils.cp(src, tmp)
+  File.chmod(0o755, tmp)
+  File.rename(tmp, dest)
+ensure
+  FileUtils.rm_f(tmp) if tmp
+end
+
+root_dir = File.expand_path('..', __dir__)
+Dir.chdir(root_dir)
+
+abort 'Build failed: make wordle_advisor' unless system('make', 'wordle_advisor')
+
+bin_dir = File.expand_path('~/bin')
+installer = File.join(bin_dir, 'install_bin')
+target = File.join(bin_dir, 'wordle_advisor')
+
+if File.executable?(installer) && File.exist?(File.join(bin_dir, '_arch_exec'))
+  ok = system(installer, '--dir', bin_dir, '--name', 'wordle_advisor', 'wordle_advisor')
+  abort 'install_bin failed for wordle_advisor.' unless ok
+else
+  FileUtils.mkdir_p(bin_dir)
+  atomic_copy('wordle_advisor', target)
+end
+
+actual = arch_installed_path(target)
+unless Digest::SHA256.file('wordle_advisor') == Digest::SHA256.file(actual)
+  abort "Installation verification failed: #{actual} differs from build."
+end
+abort "Installed binary not executable: #{actual}" unless File.executable?(actual)
+
+puts "Installed and verified #{actual} (via #{target})"
